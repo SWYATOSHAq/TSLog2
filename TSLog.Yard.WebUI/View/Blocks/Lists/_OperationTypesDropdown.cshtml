@@ -25,7 +25,8 @@
             var noteText = type.Note;
             var direction = type.Direction == BO.OperationType.TypeDirection.Out ? "O" : "I";
             var isPallet = type.IsPallet;
-            @: <option title="@type.Note" note="@noteText" value="@type.Code"@((type.Code != selectedType) ? string.Empty : " selected") direction="@direction" isPallet="@isPallet">@type</option>
+            var isSelectable = OperationTypesModel.IsSelectable(type) ? "true" : "false";
+            @: <option title="@type.Note" note="@noteText" value="@type.Code"@((type.Code != selectedType) ? string.Empty : " selected") direction="@direction" isPallet="@isPallet" data-selectable="@isSelectable">@type</option>
         }        
     </select>
     @if (!isSmall)

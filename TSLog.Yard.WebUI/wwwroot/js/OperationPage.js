@@ -56,16 +56,9 @@ class OperationPage {
     }
 
     restrictOperationTypes(select, currentTypeCode, preserveCurrentType) {
-        // #22264: разрешённые типы из справочника yard.operation_type.
-        const allowedCodes = new Set([
-            "I_PALLET_MIX_MIX",
-            "I_BOX_MIX",
-            "O_PALLET",
-            "O_BOX_MIX"
-        ]);
         for (const option of Array.from(select.options)) {
             if (option.value === "") continue;
-            if (allowedCodes.has(option.value)) continue;
+            if (option.dataset.selectable === "true") continue;
             if (preserveCurrentType && option.value === currentTypeCode) {
                 // Старую заявку можно открыть и сохранить, но выбрать этот тип заново нельзя.
                 option.disabled = true;
@@ -418,7 +411,9 @@ class OperationPage {
     async changeGates() {
         const create = this.action === "CREATE" || this.action === "CREATE_CONFIRM" || this.action === "CREATE_BY_PARTNER";
         const copy = this.action === "COPY" || this.action === "COPY_CONFIRM" || this.action === "COPY_BY_PARTNER";
-        if (create || copy) {
+        const gatesSelect = document.getElementById("gates-select");
+        const parkingCheckBox = document.getElementById("parkingCheck");
+        if (create || copy || gatesSelect == null || gatesSelect.disabled || parkingCheckBox?.checked) {
             return;
         }
         const operationTypesSelect = document.getElementById("operation-types-select");
@@ -439,8 +434,8 @@ class OperationPage {
                     continue;
                 }
                 const id = option.id;
-                if (!gates.has(id)) {
-                    option.hidden = true;
+                option.hidden = !gates.has(id);
+                if (option.hidden) {
                     if (option.value === gatesSelect.value) {
                         alert("Ворота " + gatesSelect.value + " для этой заявки недоступны.\nВыберите другие.");
                         gatesSelect.value = "";
@@ -541,13 +536,31 @@ class OperationPage {
 
     onChangeParking() {
         const parkingCheckBox = document.getElementById("parkingCheck");
-        const parkingActive = parkingCheckBox != null ? document.getElementById("parkingCheck").checked : false;
         const gatesSelect = document.getElementById("gates-select");
-        if (parkingActive) {
-            gatesSelect.disabled = true;
-            gatesSelect.selectedIndex = 0;
+        if (parkingCheckBox == null || gatesSelect == null || parkingCheckBox.disabled) return;
+        gatesSelect.disabled = parkingCheckBox.checked;
+        if (parkingCheckBox.checked) {
+            gatesSelect.value = "";
         } else {
-            gatesSelect.disabled = false;
+            return this.changeGates();
+        }
+    }
+
+    async initializeGates(operation, copy, isLate, isPreparing, isPartnerLocked) {
+        const parkingCheckBox = document.getElementById("parkingCheck");
+        const gatesSelect = document.getElementById("gates-select");
+        // Сохраняем ограничения прав, заданные сервером в разметке.
+        const canEdit = gatesSelect != null && !gatesSelect.disabled && isPreparing && !isPartnerLocked;
+        const onParking = !copy && operation?.onParking === true;
+        if (parkingCheckBox != null) {
+            parkingCheckBox.checked = onParking;
+            parkingCheckBox.disabled = !canEdit;
+            parkingCheckBox.onchange = this.onChangeParking.bind(this);
+        }
+        if (gatesSelect != null) {
+            gatesSelect.value = !copy && !isLate && !onParking ? operation?.gateCode ?? "" : "";
+            gatesSelect.disabled = !canEdit || onParking;
+            if (!gatesSelect.disabled) await this.changeGates();
         }
     }
 
@@ -698,7 +711,7 @@ class OperationPage {
             startDate: utils.dateTimeToString(this.planWorkStartDate),
             operationTypeCode: document.getElementById("operation-types-select").value,
             vehicleKindCode: document.getElementById("vehicle-kinds-select").value,
-            onParking: document.getElementById("parkingCheck") !== null && document.getElementById("parkingCheck").checked,
+            onParking: document.getElementById("parkingCheck")?.checked,
             gateCode: document.getElementById("gates-select") != undefined ? document.getElementById("gates-select").value : "",
             vehicleBrand: document.getElementById("vehicle-brand-input").value,
             vehicleModel: document.getElementById("vehicle-model-input").value,
@@ -971,6 +984,28 @@ class OperationPage {
         }
         await this.showAllWarehouseActions();
         this.resizeWarehouseActionsDivs();
+    }
+
+    bindWarehouseActionsFilter(input) {
+        let submittedValue = input.value;
+        const search = () => {
+            submittedValue = input.value;
+            return this.onChangeActionsFilter();
+        };
+
+        input.onchange = () => {
+            if (input.value !== submittedValue) {
+                return search();
+            }
+        };
+        input.onkeydown = event => {
+            if (event.key === "Enter" && !event.isComposing) {
+                event.preventDefault();
+                if (!event.repeat) {
+                    return search();
+                }
+            }
+        };
     }
 
     changeWarehouseActionsTitle() {
@@ -1505,13 +1540,7 @@ class OperationPage {
             warehouseActionsFieldset.disabled = operationTypesSelect.disabled;
             const actionsFilterInput = document.getElementById("action-filter-input");
             if (actionsFilterInput != undefined && actionsFilterInput != null) {
-                actionsFilterInput.onchange = this.onChangeActionsFilter.bind(this);
-                actionsFilterInput.onkeydown = event => {
-                    if (event.key === "Enter" && !event.isComposing) {
-                        event.preventDefault();
-                        actionsFilterInput.blur();
-                    }
-                };
+                this.bindWarehouseActionsFilter(actionsFilterInput);
             }
             await this.displayWarehouseActions();
         } else {
@@ -1544,27 +1573,8 @@ class OperationPage {
         }
 
         // Gates and parking
-        const parkingCheckBox = document.getElementById("parkingCheck");
-        let parkingActive = parkingCheckBox != null ? document.getElementById("parkingCheck").checked : false;
-        if (parkingCheckBox != null) {
-            if (operation.onParking) {
-                parkingCheckBox.checked = true;
-                this.onChangeParking();
-            }
-            parkingCheckBox.onchange = this.onChangeParking.bind(this);
-        }
-
+        await this.initializeGates(operation, copy, isLate, isPreparing, isPartnerLocked);
         const gatesSelect = document.getElementById("gates-select");
-        if (gatesSelect != undefined && parkingActive != undefined && !parkingActive) {
-            const gateCode = operation != null && !copy && !isLate ? operation.gateCode : "";
-            gatesSelect.value = gateCode;
-            if (!copy && !isPreparing) {
-                gatesSelect.disabled = true;
-                parkingCheckBox.disabled = true;
-            } else {
-                await this.changeGates();
-            }
-        }
 
         // Additional attributes
         document.getElementById("vehicle-brand-input").value = operation != null ? operation.vehicleBrand : "";
@@ -1605,7 +1615,7 @@ class OperationPage {
         const workersFilterDiv = document.getElementById("workers-filter-div");
         if (workersDiv != null && workersDiv != undefined) {
             const states = ["STARTED", "WORK_STARTED", "WORK_FINISHED", "FINISHED"];
-            if (states.includes(this.stateCode) && gatesSelect.selectedIndex != 0) {
+            if (states.includes(this.stateCode) && gatesSelect != null && gatesSelect.value !== "") {
                 workersDiv.classList.remove("d-none");
 
                 await this.getSelectedWorkers();

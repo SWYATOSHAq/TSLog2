@@ -735,7 +735,7 @@ public class Processor
                 return string.Empty;
             }
             planWorkFinishDate = planWorkStartDate.Add(new TimeSpan(0, 0, 
-                _GetFillingPlanOperationDuration(operation.Type, vehicleKind, actions)));
+                _GetFillingPlanOperationDuration(operationType, vehicleKind, actions)));
         }
 
         temp = data.finishDate;
@@ -757,7 +757,8 @@ public class Processor
         operation.TrailerNumber = data.trailerNumber;
         operation.DriverName = data.driverName;
         operation.DriverPhoneNumber = data.driverPhoneNumber;
-        operation.Parking = data.onParking ?? false;
+        // Если поле недоступно пользователю, клиент не передаёт его при редактировании.
+        operation.Parking = data.onParking ?? operation.Parking;
 
         var gate = operation.Gate;
         temp = data.gateCode;
@@ -809,10 +810,13 @@ public class Processor
         }
 
         // Признак того, что изменились ключевые параметры, влияющие на выбор свободного окна и ворот.
-        var changeGate = operation.Type.Code != operation.Type.Code
+        var changeGate = operation.Type.Code != operationType.Code
             || operation.VehicleKind.Code != vehicleKind.Code
             || operation.PlanWorkStartDate != planWorkStartDate
             || operation.PlanWorkFinishDate != planWorkFinishDate;
+
+        // Обычное редактирование CREATED не должно подтверждать заявку через автоподбор ворот.
+        var canReassignGate = operation.State.Code == "CONFIRMED" || operation.State.Code == "STARTED";
 
         operation.Type = operationType;
         operation.VehicleKind = vehicleKind;
@@ -834,7 +838,7 @@ public class Processor
             }
             _storage.SetResponsibleOfficer(operation, employee);
         }
-        else if (changeGate && !operation.Parking)
+        else if (changeGate && !operation.Parking && canReassignGate)
         {
             _storage.SetOperationGate(operation, null, userForLog);
             _storage.SetResponsibleOfficer(operation, employee);
