@@ -22,6 +22,7 @@ class BusyWorkersPage {
         result = utils.addParameter(result, "company", "companies-select");
         result = utils.addParameter(result, "site", "sites-select");
         result = utils.addParameter(result, "partner", "partners-select");
+        result = viewUtils.addCurrentTableSortParameters(result);
         //result = utils.addParameterValue(result, "sort_direction", this.sortDirection);
 
         return result != "" ? "?" + result : "";
@@ -84,11 +85,18 @@ class BusyWorkersPage {
     }
 
     async getBusyWorkers() {
-        const result = await api.getBusyWorkers();
-        if (result.code === 0) {
-            this.sitesWorkers = result.sitesWorkers;
-        } else {
-            viewUtils.showError(result.message);
+        try {
+            const result = await api.getBusyWorkers();
+            if (result.code === 0) {
+                this.sitesWorkers = result.sitesWorkers;
+            } else {
+                this.sitesWorkers = [];
+                viewUtils.showError(result.message);
+            }
+        } catch (error) {
+            this.sitesWorkers = [];
+            console.error(error);
+            viewUtils.showError(error instanceof Error ? error.message : String(error));
         }
     }
 
@@ -134,7 +142,7 @@ class BusyWorkersPage {
         this.clearBusyWorkers();
         this.showBusyWorkers(filteredData);
         const url = this.shortUrl + this.createParameters();
-        history.pushState({}, null, url);
+        history.replaceState({}, "", url);
 
     }
 
@@ -151,13 +159,13 @@ class BusyWorkersPage {
 
     async show() {
         await this.getBusyWorkers();
-        this.onChangeFilter();
         viewUtils.initInput("workerInput", utils.getUrlParameter("worker"), this.onChangeFilter.bind(this));
         viewUtils.initInput("wmsUserInput", utils.getUrlParameter("wmsUser"), this.onChangeFilter.bind(this));
         viewUtils.initSelect("positions-select", utils.getUrlParameter("position"), this.onChangeFilter.bind(this));
         viewUtils.initSelect("companies-select", utils.getUrlParameter("company"), this.onChangeFilter.bind(this));
         viewUtils.initSelect("sites-select", utils.getUrlParameter("site"), this.onChangeFilter.bind(this));
         viewUtils.initSelect("partners-select", utils.getUrlParameter("partner"), this.onChangeFilter.bind(this));
+        this.onChangeFilter();
         viewUtils.sortTable();
     }
 }

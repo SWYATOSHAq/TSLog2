@@ -20,6 +20,7 @@ class FreeWorkersPage {
         result = utils.addParameter(result, "wmsUser", "wmsUserInput");
         result = utils.addParameter(result, "position", "positions-select");
         result = utils.addParameter(result, "company", "companies-select");
+        result = viewUtils.addCurrentTableSortParameters(result);
         //result = utils.addParameterValue(result, "sort_direction", this.sortDirection);
 
         return result != "" ? "?" + result : "";
@@ -65,11 +66,18 @@ class FreeWorkersPage {
     }
 
     async getFreeWorkers() {
-        const result = await api.getFreeWorkers();
-        if (result.code === 0) {
-            this.workers = result.workers;
-        } else {
-            viewUtils.showError(result.message);
+        try {
+            const result = await api.getFreeWorkers();
+            if (result.code === 0) {
+                this.workers = result.workers;
+            } else {
+                this.workers = [];
+                viewUtils.showError(result.message);
+            }
+        } catch (error) {
+            this.workers = [];
+            console.error(error);
+            viewUtils.showError(error instanceof Error ? error.message : String(error));
         }
     }
 
@@ -103,7 +111,7 @@ class FreeWorkersPage {
         this.clearFreeWorkers();
         this.showFreeWorkers(filteredData);
         const url = this.shortUrl + this.createParameters();
-        history.pushState({}, null, url);
+        history.replaceState({}, "", url);
 
     }
 
@@ -120,11 +128,11 @@ class FreeWorkersPage {
 
     async show() {
         await this.getFreeWorkers();
-        this.onChangeFilter();
         viewUtils.initInput("workerInput", utils.getUrlParameter("worker"), this.onChangeFilter.bind(this));
         viewUtils.initInput("wmsUserInput", utils.getUrlParameter("wmsUser"), this.onChangeFilter.bind(this));
         viewUtils.initSelect("positions-select", utils.getUrlParameter("position"), this.onChangeFilter.bind(this));
         viewUtils.initSelect("companies-select", utils.getUrlParameter("company"), this.onChangeFilter.bind(this));
+        this.onChangeFilter();
         viewUtils.sortTable();
     }
 }

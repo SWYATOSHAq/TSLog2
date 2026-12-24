@@ -1,4 +1,4 @@
-﻿/*
+﻿у2/*
     Общий функционал для отображения.
     Автор - Буров Михаил.
 */
@@ -36,7 +36,7 @@ class ViewUtils {
         const input = document.getElementById(id);
         if (input != undefined) {
             input.value = value;
-            input.onchange = onChangeFunction;
+            input.oninput = onChangeFunction;
         }
     }
 
@@ -226,6 +226,25 @@ class ViewUtils {
         table.querySelector(`th:nth-child(${column + 1})`).classList.toggle("th-sort-desc", !asc);
     }
 
+    addCurrentTableSortParameters(parameters) {
+        const query = new URLSearchParams(parameters);
+        const current = new URLSearchParams(location.search);
+        const column = current.get("sort_column");
+        const direction = current.get("sort_direction");
+        if (column !== null && direction !== null) {
+            query.set("sort_column", column);
+            query.set("sort_direction", direction);
+        }
+        return query.toString();
+    }
+
+    saveTableSort(column, asc) {
+        const parameters = new URLSearchParams(location.search);
+        parameters.set("sort_column", String(column));
+        parameters.set("sort_direction", asc ? "asc" : "desc");
+        history.pushState({}, "", location.pathname + "?" + parameters.toString() + location.hash);
+    }
+
     // Формирует элемент фильтра по значению input-а для текста
     getFilterElementByStringInput(fieldName, input, condition = "like", options = { caseInsensitive: true, replaceOnE: true }) {
         let filter = {};
@@ -281,20 +300,35 @@ class ViewUtils {
 
     // Сортировка таблицы
     sortTable() {
-        document.querySelectorAll(".table-sortable th").forEach(headerCell => {
-            headerCell.addEventListener("click", () => {
-                const tableElement = headerCell.parentElement.parentElement.parentElement;
-                const headerIndex = Array.prototype.indexOf.call(headerCell.parentElement.children, headerCell);
-                const currentIsAscending = headerCell.classList.contains("th-sort-asc");
+        document.querySelectorAll(".table-sortable").forEach(tableElement => {
+            const headers = Array.from(tableElement.tHead.rows[0].cells);
+            const savedColumn = Number(new URLSearchParams(location.search).get("sort_column"));
+            const savedDirection = new URLSearchParams(location.search).get("sort_direction");
 
-                let dataType = "text";
-                if (headerCell.classList.contains("datatype-integer")) {
-                    dataType = "integer";
-                } else if (headerCell.classList.contains("datatype-float")) {
-                    dataType = "float";
-                }
+            if (Number.isInteger(savedColumn) && savedColumn >= 0 && savedColumn < headers.length
+                && (savedDirection === "asc" || savedDirection === "desc")) {
+                const header = headers[savedColumn];
+                let dataType = header.classList.contains("datatype-integer") ? "integer"
+                    : header.classList.contains("datatype-float") ? "float" : "text";
+                this.sortTableByColumn(tableElement, savedColumn, dataType, savedDirection === "asc");
+            }
 
-                this.sortTableByColumn(tableElement, headerIndex, dataType, !currentIsAscending);
+            headers.forEach(headerCell => {
+                headerCell.addEventListener("click", () => {
+                    const tableElement = headerCell.parentElement.parentElement.parentElement;
+                    const headerIndex = Array.prototype.indexOf.call(headerCell.parentElement.children, headerCell);
+                    const currentIsAscending = headerCell.classList.contains("th-sort-asc");
+
+                    let dataType = "text";
+                    if (headerCell.classList.contains("datatype-integer")) {
+                        dataType = "integer";
+                    } else if (headerCell.classList.contains("datatype-float")) {
+                        dataType = "float";
+                    }
+
+                    this.sortTableByColumn(tableElement, headerIndex, dataType, !currentIsAscending);
+                    this.saveTableSort(headerIndex, !currentIsAscending);
+                });
             });
         });
     }

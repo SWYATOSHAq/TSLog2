@@ -81,11 +81,9 @@ class Utils {
     
     // Добавляет значение параметра к строке
     addParameterValue(parameters, parameterName, value) {
-        if (parameters != "") {
-            parameters = parameters + "&";
-        }
-        parameters = parameters + parameterName + "=" + value;
-        return parameters;
+        const query = new URLSearchParams(parameters);
+        query.set(parameterName, value == null ? "" : String(value));
+        return query.toString();
     }
 
     // Создаёт объект, возвращаемый Api функциями в случае нормальной работы функции

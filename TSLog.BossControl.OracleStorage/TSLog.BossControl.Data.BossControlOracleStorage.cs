@@ -209,7 +209,7 @@ public class BossControlOracleStorage : OracleStorage, IBossControlStorage
         throw new PartnerNotFoundException(id);
     }
     /// <summary>
-    /// Возвращает ВСЕХ партнёров (мандантов).
+    /// Возвращает активных партнёров (мандантов).
     /// </summary>
     /// <returns>Массив партнёров (мандантов).</returns>
     public Partner[] GetPartners()
@@ -225,7 +225,8 @@ public class BossControlOracleStorage : OracleStorage, IBossControlStorage
             while (reader.Read())
             {
                 var partner = CreatePartner(reader);
-                partners.Add(partner);
+                if (partner.IsActive && !string.Equals(partner.Code?.Trim(), "9999", StringComparison.Ordinal))
+                    partners.Add(partner);
             }
             reader.Close();
         }

@@ -195,14 +195,14 @@ class StaffReportPage {
     }
 
     async show() {        
-        let fromDate = utils.getUrlParameter("from-from_date");
+        let fromDate = utils.getUrlParameter("from_date");
         if (fromDate == "")
             fromDate = utils.getNowDate();
         let toDate = utils.getUrlParameter("to_date");
         if (toDate == "")
             toDate = utils.getNowDate();
-        viewUtils.initDatePicker("from-date-input", fromDate, this.onChangeParameters.bind(this));        
-        viewUtils.initDatePicker("to-date-input", fromDate, this.onChangeParameters.bind(this));        
+        viewUtils.initDatePicker("from-date-input", fromDate, this.onChangeParameters.bind(this));
+        viewUtils.initDatePicker("to-date-input", toDate, this.onChangeParameters.bind(this));
         const onlyLinear = utils.getUrlParameter("only_linear") === "1";
         viewUtils.initCheckbox("only-linear-input", onlyLinear, this.onChangeParameters.bind(this));        
 
